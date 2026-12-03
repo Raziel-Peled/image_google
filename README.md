@@ -1,24 +1,9 @@
-# 👁️ Gemini Image Analyzer
+# Smart Image Analyzer - Gemini AI 👁️
 
-A smart web application built with Flask and the `google-genai` SDK that uses the `gemini-3.6-flash` model to analyze and describe images.
+A Hebrew-language web application for analyzing and describing images using Google Gemini AI (`gemini-4-hydrogen`), optimized for both desktop and mobile devices.
 
-## Features
-* 🖼️ Live image preview before upload
-* 🤖 AI-powered image analysis using Google's Gemini API
-* 🛡️ Built-in handling for Gemini safety blocks
-* 🌐 Responsive frontend UI with RTL (Hebrew) support
-
-## Prerequisites
-* Python 3.x
-* Gemini API Key
-
-## Installation & Setup
-
-1. Clone this repository to your local machine.
-2. Install the required Python packages:
-   ```bash
-   pip install flask google-genai pillow python-dotenv
-
-1. Create a .env file in the root directory and add your API key: GEMINI_API_KEY=your_api_key_here
-2. Run the application: python app.py
-3. Open your browser and go to http://127.0.0.1:5000
+## ✨ Key Features
+* **Hebrew Image Analysis:** Upload an image and receive a detailed, clear, and natural description in Hebrew.
+* **Automatic Client-Side Image Compression:** Automatically resizes and compresses large images (such as mobile camera photos) via HTML5 Canvas before uploading, ensuring compatibility with Netlify Functions' 6MB payload limit and fast response times.
+* **Secure Serverless Architecture:** Uses a Netlify Cloud Function (`netlify/functions/analyze.js`) so the API key stays protected on the server side and is never exposed to the browser.
+* **Full RTL Interface:** Clean right-to-left layout with image preview and button locking during processing.
