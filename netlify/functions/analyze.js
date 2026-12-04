@@ -10,6 +10,7 @@ export default async (req) => {
   try {
     const formData = await req.formData();
     const imageFile = formData.get('image');
+    const customPrompt = formData.get('prompt')?.toString().trim();
 
     if (!imageFile) {
       return new Response(JSON.stringify({ error: 'לא נשלחה תמונה' }), {
@@ -21,8 +22,16 @@ export default async (req) => {
     const arrayBuffer = await imageFile.arrayBuffer();
     const base64Image = Buffer.from(arrayBuffer).toString('base64');
 
+    // אם המשתמש כתב שאלה חופשית - נשתמש בה; אחרת - תיאור כללי
+    const finalPrompt = customPrompt
+      ? `ענה על השאלה הבאה לגבי התמונה בעברית ברורה ומדויקת, בהתבסס אך ורק על מה שמופיע בתמונה: "${customPrompt}"`
+      : 'תאר בפירוט מה אתה רואה בתמונה הזו. ענה בעברית ברורה וטבעית, בהתבסס רק על מה שמופיע בתמונה.';
+
     const response = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
+      config: {
+        temperature: 0.2,
+      },
       contents: [
         {
           inlineData: {
@@ -30,7 +39,7 @@ export default async (req) => {
             mimeType: imageFile.type || 'image/jpeg',
           },
         },
-        'תאר בפירוט מה אתה רואה בתמונה הזו. ענה בעברית ברורה וטבעית.',
+        finalPrompt,
       ],
     });
 
@@ -41,7 +50,7 @@ export default async (req) => {
       });
     } else {
       return new Response(
-        JSON.stringify({ error: 'המודל לא הצליח לייצר תיאור לתמונה הזו' }),
+        JSON.stringify({ error: 'המודל לא הצליח לייצר תשובה לתמונה הזו' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
