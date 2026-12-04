@@ -62,15 +62,15 @@
             border-color: #34a853;
         }
         button {
-            padding: 12px 28px;
+            padding: 12px 20px;
             font-size: 16px;
             font-weight: bold;
             background-color: #34a853;
             color: white;
             border: none;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
-            transition: background 0.3s;
+            transition: background 0.3s, transform 0.1s;
             margin-top: 10px;
             width: 100%;
         }
@@ -90,6 +90,25 @@
             line-height: 1.6;
             text-align: right;
             white-space: pre-wrap;
+        }
+        .action-buttons {
+            display: none;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .btn-copy {
+            background-color: #1a73e8;
+            flex: 1;
+        }
+        .btn-copy:hover:not(:disabled) {
+            background-color: #1557b0;
+        }
+        .btn-whatsapp {
+            background-color: #25D366;
+            flex: 1;
+        }
+        .btn-whatsapp:hover:not(:disabled) {
+            background-color: #1ebe5d;
         }
         .loader {
             display: none;
@@ -124,15 +143,23 @@
         
         <div class="loader" id="loader">הבינה המלאכותית מתבוננת בתמונה... ⏳</div>
         <div id="result"></div>
+
+        <div class="action-buttons" id="actionButtons">
+            <button class="btn-copy" id="copyBtn" onclick="copyResult()">📋 העתק תשובה</button>
+            <button class="btn-whatsapp" onclick="shareToWhatsApp()">📲 שתף בוואטסאפ</button>
+        </div>
     </div>
 
     <script>
         let currentObjectUrl = null;
+        let lastCompressedFile = null;
+        let lastAnalysisText = '';
 
         function previewImage() {
             const file = document.getElementById('imageInput').files[0];
             const preview = document.getElementById('preview');
             const resultDiv = document.getElementById('result');
+            const actionButtons = document.getElementById('actionButtons');
             
             if (file) {
                 if (currentObjectUrl) {
@@ -142,6 +169,9 @@
                 preview.src = currentObjectUrl;
                 preview.style.display = 'inline-block';
                 resultDiv.style.display = 'none';
+                actionButtons.style.display = 'none';
+                lastCompressedFile = null;
+                lastAnalysisText = '';
             }
         }
 
@@ -166,7 +196,7 @@
                         ctx.drawImage(img, 0, 0, width, height);
 
                         canvas.toBlob((blob) => {
-                            resolve(new File([blob], 'image.jpg', { type: 'image/jpeg' }));
+                            resolve(new File([blob], 'analyzed-image.jpg', { type: 'image/jpeg' }));
                         }, 'image/jpeg', quality);
                     };
                     img.src = event.target.result;
@@ -179,6 +209,7 @@
             const fileInput = document.getElementById('imageInput');
             const promptInput = document.getElementById('promptInput');
             const resultDiv = document.getElementById('result');
+            const actionButtons = document.getElementById('actionButtons');
             const loader = document.getElementById('loader');
             const analyzeBtn = document.getElementById('analyzeBtn');
             
@@ -188,12 +219,14 @@
             }
 
             resultDiv.style.display = 'none';
+            actionButtons.style.display = 'none';
             resultDiv.textContent = '';
             loader.style.display = 'block';
             analyzeBtn.disabled = true;
 
             try {
                 const compressedFile = await compressImage(fileInput.files[0]);
+                lastCompressedFile = compressedFile;
 
                 const formData = new FormData();
                 formData.append('image', compressedFile);
@@ -207,11 +240,20 @@
                 const data = await response.json();
 
                 if (data.description) {
-                    const title = promptInput.value.trim() ? 'תשובה לשאלתך:' : 'ניתוח התמונה:';
+                    const userQuestion = promptInput.value.trim();
+                    const title = userQuestion ? 'תשובה לשאלתך:' : 'ניתוח התמונה:';
+                    
                     resultDiv.innerHTML = `<strong>${title}</strong><br><br>`;
                     const textNode = document.createTextNode(data.description);
                     resultDiv.appendChild(textNode);
                     resultDiv.style.display = 'block';
+
+                    // שמירת הטקסט הנקי לשיתוף ולהעתקה
+                    lastAnalysisText = userQuestion
+                        ? `*שאלה:* ${userQuestion}\n\n*ניתוח AI:*\n${data.description}`
+                        : `*ניתוח תמונה AI:*\n${data.description}`;
+
+                    actionButtons.style.display = 'flex';
                 } else {
                     resultDiv.innerHTML = `<span style="color: red;">שגיאה: ${data.error || 'שגיאה לא ידועה'}</span>`;
                     resultDiv.style.display = 'block';
@@ -223,6 +265,43 @@
                 loader.style.display = 'none';
                 analyzeBtn.disabled = false;
             }
+        }
+
+        async function copyResult() {
+            if (!lastAnalysisText) return;
+            const copyBtn = document.getElementById('copyBtn');
+            try {
+                await navigator.clipboard.writeText(lastAnalysisText);
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = '✅ הועתק!';
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                }, 2000);
+            } catch (err) {
+                alert('לא ניתן היה להעתיק את הטקסט אוטומטית.');
+            }
+        }
+
+        async function shareToWhatsApp() {
+            if (!lastAnalysisText) return;
+
+            // בדיקה אם הדפדפן תומך בשיתוף קובץ + טקסט (נתמך במובייל)
+            if (lastCompressedFile && navigator.canShare && navigator.canShare({ files: [lastCompressedFile] })) {
+                try {
+                    await navigator.share({
+                        files: [lastCompressedFile],
+                        text: lastAnalysisText
+                    });
+                    return;
+                } catch (err) {
+                    // אם המשתמש ביטל את חלונית השיתוף - לא עושים כלום
+                    if (err.name === 'AbortError') return;
+                }
+            }
+
+            // חלופה למחשב שולחני (שיתוף טקסט ישירות לוואטסאפ)
+            const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(lastAnalysisText)}`;
+            window.open(whatsappUrl, '_blank');
         }
     </script>
 </body>
